@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Publish a dashboard folder to the gh-pages branch of this repo (worktree $PAGES, default ./pages).
+# Writes only the pages worktree; pushes only gh-pages. Not part of the daily timer.
+#
+#   publish SITE_DIR "commit message"
+#   once: git worktree add --orphan -b gh-pages pages
+source "$(dirname "$(readlink -f "$0")")/common.sh"
+site=$(inside "$1"); msg=$2
+P=$(inside "${PAGES:-pages}")
+[ "$(git -C "$P" branch --show-current)" = gh-pages ] || { echo "$P is not on gh-pages" >&2; exit 2; }
+git -C "$P" fetch -q origin gh-pages 2>/dev/null && git -C "$P" merge -q --ff-only origin/gh-pages || true
+rsync -a --delete --exclude .git --exclude .nojekyll "$site"/ "$P"/
+touch "$P/.nojekyll"
+git -C "$P" add -A
+if git -C "$P" diff --cached --quiet; then echo "nothing to publish"; exit 0; fi
+git -C "$P" commit -q -m "$msg"
+for i in 1 2 3 4; do git -C "$P" push -q -u origin gh-pages && break; sleep $((2 ** i)); done
+git -C "$P" log --oneline -1

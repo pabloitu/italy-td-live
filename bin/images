@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Build the missing model images of a config with the host network (the only docker entry point).
+#
+#   images [CONFIG]     default config.yml; `images list` shows the model images
+source "$(dirname "$(readlink -f "$0")")/common.sh"
+cd "$K"
+if [ "${1:-}" = list ]; then docker images --format "{{.Repository}}:{{.Tag}} {{.Size}} {{.CreatedSince}}"; exit 0; fi
+cfg=$(inside "${1:-config.yml}")
+cd "$(dirname "$cfg")"
+python "$K/build_images.py" "$(basename "$cfg")"

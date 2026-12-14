@@ -1,0 +1,77 @@
+# Models from git.gfz-potsdam.de/csep/it_experiment/models, tag italy_v1 (ssh key needed).
+# Docker: floatCSEP runs `{func} /app/input/{args_file}` per window, forecasts to /app/forecasts.
+# vetas/fletas/petai fit from absolute dates (timewindow_start, auxiliary_start), set per year
+# by gap_run.sh as in the rs1 runs: Jan 1 of the year - 4 yr, auxiliary 2 yr before that.
+- vetas:
+    path: models_live/vetas
+    build: docker
+    args_file: args.json
+    func: etas-run
+    prefix: etas
+    forecast_unit: 1
+    func_kwargs: &etas
+      n_sims: 100000
+      seed: 23
+      mag_min: 4.0
+      depth_max: 30
+      n_jobs: 1
+      timewindow_start: "2022-01-01 00:00:00"
+      auxiliary_start: "2020-01-01 00:00:00"
+
+- fletas:
+    path: models_live/fletas
+    build: docker
+    args_file: args.json
+    func: fletas-run
+    prefix: fletas
+    forecast_unit: 1
+    func_kwargs: *etas
+
+- petai:
+    path: models_live/petai
+    build: docker
+    args_file: args.json
+    func: petai-run
+    prefix: petai
+    forecast_unit: 1
+    func_kwargs: *etas
+
+# fit window handled inside the model (2 yr fit, 1 yr auxiliary before each day); etes has fixed parameters
+- simpletas2_hom:
+    path: models_live/simpletas2_hom
+    build: docker
+    args_file: args.json
+    func: simpletas2-run
+    prefix: simpletas2_hom
+    forecast_unit: 1
+    func_kwargs: &simple {n_sims: 100000, seed: 23, mag_min: 4.0, depth_max: 30, n_jobs: 1}
+
+- simpletas2_nonhom:
+    path: models_live/simpletas2_nonhom
+    build: docker
+    args_file: args.json
+    func: simpletas2-run
+    prefix: simpletas2_nonhom
+    forecast_unit: 1
+    func_kwargs: *simple
+
+- etes:
+    path: models_live/etes
+    build: docker
+    args_file: args.json
+    func: etes-run
+    prefix: etes
+    forecast_unit: 1
+    func_kwargs: *simple
+
+# R (inlabru 2.4.0, INLA 22.04.16), fits the year before each day; up to ~6 GB RAM on busy days
+- inlabru_td:
+    path: models_live/inlabru_td
+    build: docker
+    args_file: args.txt
+    func: Rscript source/source_inlabru_1dayfore.R
+    prefix: inlabru_td
+    forecast_unit: 1
+    resources: {cpus: 1, memory: 6GB}
+    # no seed: floatCSEP 0.6.1 derives per-window seeds up to 2**32, R's set.seed takes int32 only
+    func_kwargs: {n_sims: 100000, seed: 23, mag_min: 4.0, mag_compl: 2.5, fit_years: 1, max_events: 100000, n_cores: 1}

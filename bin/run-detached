@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# Run a command detached from the shell (setsid nohup), in the kit folder, with env $ENV
+# (default italy_td_live) first on PATH. Log: logs/NAME_<utc>.log, pid: logs/NAME.pid.
+#
+#   run-detached NAME CMD [ARGS...]      e.g. run-detached gap ./gap_run.sh
+#   run-detached --wait NAME CMD...      same, but wait for it and print the log tail (foreground)
+#   run-detached --stop NAME             SIGTERM, then SIGKILL, the process tree of NAME's pid
+source "$(dirname "$(readlink -f "$0")")/common.sh"
+cd "$K"; mkdir -p logs
+wait=0
+case ${1:-} in
+  --stop)
+    pid=$(cat "logs/$2.pid"); tree() { echo "$1"; for c in $(pgrep -P "$1"); do tree "$c"; done; }
+    pids=$(tree "$pid"); kill -TERM $pids 2>/dev/null || true; sleep 5; kill -KILL $pids 2>/dev/null || true
+    echo "stopped $2 ($pid and children)"; exit 0 ;;
+  --wait) wait=1; shift ;;
+esac
+name=$1; shift
+[[ $name =~ ^[A-Za-z0-9_.-]+$ ]] || { echo "bad name: $name" >&2; exit 2; }
+log=logs/${name}_$(stamp).log
+setsid nohup "$@" > "$log" 2>&1 < /dev/null &
+pid=$!
+echo "$pid" > "logs/$name.pid"
+echo "pid $pid log $K/$log"
+if [ $wait -eq 1 ]; then
+  while kill -0 "$pid" 2>/dev/null; do sleep 5; done
+  tail -n ${TAIL:-40} "$log"
+fi

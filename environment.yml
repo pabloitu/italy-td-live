@@ -1,0 +1,10 @@
+name: italy_td
+channels:
+  - conda-forge
+dependencies:
+  - python=3.12
+  - pip
+  - git
+  - pip:
+      - floatcsep==0.7.0
+      - pycsep==0.8.2

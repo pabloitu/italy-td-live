@@ -1,0 +1,50 @@
+name: Italy time-dependent experiment, daily
+floatcsep_version: v0.7.0
+pycsep_version: v0.8.2
+
+# end_date is the planned end of the experiment; windows the catalogue does not cover yet stay pending
+time_config:
+  start_date: 2010-01-01T00:00:00
+  end_date: 2027-01-01T00:00:00
+  horizon: 1days
+  exp_class: td
+
+region_config:
+  region: italy_csep_region
+  mag_min: 4.0
+  mag_max: 8.0
+  mag_bin: 0.1
+  depth_min: 0
+  depth_max: 30
+
+input_config:
+  catalog:
+    region: italy_csep_region
+    mag_min: 2.5
+    depth_max: 30
+
+# reviewed INGV catalogue (ISIDe ML, CSEP ascii), replaced by catch_up.sh on each release
+catalog:
+  source: data/live_catalog.csv
+  mode: incremental
+
+# set by catch_up.sh on each run (now - coverage date of the release)
+latency: 0days
+# forecasts from the as-given catalogue up to now, tests once a window is 7 days old
+test_latency: 7days
+
+model_config: models_daily.yml
+test_config: tests.yml
+run_dir: results_live
+run_mode: parallel
+executor: processes
+concurrent_tasks: 20
+seed: 23
+
+postprocess:
+  dashboard:
+    map_days: events
+    dist_points: 200
+    incremental: true
+  plot_catalog: False
+  plot_forecasts: False

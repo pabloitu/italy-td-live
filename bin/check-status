@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Read-only status: floatcsep status of a config, running kit processes, latest logs, counts.
+#
+#   check-status [CONFIG] [LOG_NAME_PREFIX]
+source "$(dirname "$(readlink -f "$0")")/common.sh"
+cd "$K"
+cfg=${1:-}; pre=${2:-}
+date -u; uptime
+echo "== processes"; pgrep -u "$USER" -af "floatcsep|catch_up|gap_run|retro_chunks|export_slim|build_images" | grep -v pgrep | cut -c1-160 || true
+echo "== docker"; docker ps --format "{{.Names}} {{.Image}} {{.Status}}" 2>/dev/null | head -20 || true
+if [ -n "$cfg" ]; then echo "== floatcsep status $cfg"; floatcsep status "$cfg" 2>&1 | grep -v DEBUG | tail -15; fi
+echo "== latest logs"
+for f in $(ls -t logs/${pre}*.log 2>/dev/null | head -3); do echo "-- $f"; grep -v -E "DEBUG|Failed to load image" "$f" | tail -n ${TAIL:-8} | cut -c1-200; done

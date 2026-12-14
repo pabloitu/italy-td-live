@@ -1,0 +1,16 @@
+# plot_func: [] for all: a png per window and model is not wanted, the dashboard plots the results
+- Catalog_N-test:
+    func: catalog_evaluations.number_test
+    plot_func: []
+- Catalog_S-test:
+    func: catalog_evaluations.spatial_test
+    plot_func: []
+- Catalog_M-test:
+    func: catalog_evaluations.magnitude_test
+    plot_func: []
+- Catalog_L-test:
+    func: catalog_evaluations.pseudolikelihood_test
+    plot_func: []
+- Catalog_MLL-test:
+    func: catalog_evaluations.MLL_magnitude_test
+    plot_func: []

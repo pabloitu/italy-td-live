@@ -1,0 +1,67 @@
+#!/usr/bin/env bash
+# Daily live dry run: systemd user timer for daily_run.sh on results_live (no publishing).
+# Failures append the journal tail to logs/alerts.log (OnFailure).
+#
+#   live-timer install [HH:MM]   write units, enable the timer (default 01:30 UTC, Persistent=true)
+#   live-timer status            timer, last runs, last alerts
+#   live-timer run-now           start one run now (same unit, same logs)
+#   live-timer remove            stop and disable the timer, delete the units
+#   live-timer linger            keep the user manager running without a login session
+source "$(dirname "$(readlink -f "$0")")/common.sh"
+U=$HOME/.config/systemd/user
+N=italy-td-daily
+sc() { systemctl --user "$@"; }
+
+case ${1:-status} in
+  install)
+    at=${2:-01:30}
+    [[ $at =~ ^[0-2][0-9]:[0-5][0-9]$ ]] || { echo "bad time: $at" >&2; exit 2; }
+    mkdir -p "$U" "$K/logs"
+    cat > "$U/$N.service" <<EOF
+[Unit]
+Description=Italy TD live dry run, daily step (no publish)
+OnFailure=$N-alert.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=$K
+ExecStart=/bin/bash -c 'exec $K/daily_run.sh >> $K/logs/daily_timer.out 2>&1'
+TimeoutStartSec=6h
+Nice=5
+EOF
+    cat > "$U/$N-alert.service" <<EOF
+[Unit]
+Description=Italy TD live dry run, failure note
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash -c '{ echo "== \$\$(date -u +%%FT%%T) $N failed"; journalctl --user -u $N.service -n 30 --no-pager; tail -n 30 $K/logs/daily_timer.out; } >> $K/logs/alerts.log 2>&1'
+EOF
+    cat > "$U/$N.timer" <<EOF
+[Unit]
+Description=Italy TD live dry run, daily at $at UTC
+
+[Timer]
+OnCalendar=*-*-* $at:00 UTC
+Persistent=true
+RandomizedDelaySec=0
+
+[Install]
+WantedBy=timers.target
+EOF
+    sc daemon-reload
+    sc enable --now "$N.timer"
+    sc list-timers "$N.timer" --no-pager ;;
+  status)
+    sc list-timers "$N.timer" --all --no-pager || true
+    sc status "$N.service" --no-pager -n 0 2>/dev/null | head -5 || true
+    echo "== last daily times"; ls -t "$K"/logs/daily_*.time 2>/dev/null | head -3
+    echo "== alerts"; tail -n 5 "$K/logs/alerts.log" 2>/dev/null || echo none ;;
+  run-now) sc start --no-block "$N.service"; echo "started $N.service, log $K/logs/daily_timer.out" ;;
+  remove)
+    sc disable --now "$N.timer" 2>/dev/null || true
+    rm -f "$U/$N.service" "$U/$N.timer" "$U/$N-alert.service"
+    sc daemon-reload; echo "removed" ;;
+  linger) loginctl enable-linger "$(id -un)"; loginctl show-user "$(id -un)" -p Linger ;;
+  *) sed -n 2,10p "$0"; exit 2 ;;
+esac

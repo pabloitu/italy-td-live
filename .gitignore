@@ -1,0 +1,10 @@
+/pages/
+/results*/
+/models_live/
+/site*/
+/data/
+/logs/
+/scratch/
+/timing/
+.run_*.yml
+__pycache__/
