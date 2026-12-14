@@ -63,7 +63,10 @@ if __name__ == "__main__":
     # event days of the testing catalog + chosen days
     days = set(a.days)
     for w in man["time_windows"]:
-        cat = exp.catalog_repo.get_test_cat(w["key"])
+        try:
+            cat = exp.catalog_repo.get_test_cat(w["key"])
+        except FileNotFoundError:
+            continue
         if cat.get_number_of_events() > 0:
             days.add(w["key"][:10])
     wins = [w for w in man["time_windows"] if w["key"][:10] in days]
